@@ -81,7 +81,7 @@ rom.mi: $(TEST_CODE_NAME).elf
 	xxd -p -c 4 test_be.bin >> $@
 
 $(TEST_CODE_NAME).elf: $(COBJ) $(ASOBJ) $(LINKER)
-	$(CC)gcc -march=rv32i -mabi=ilp32 -O0 -nostdlib -T$(LINKER) $(COBJ) $(ASOBJ) -o $@
+	$(CC)gcc -march=rv32i -mabi=ilp32 -O0 -ggdb -nostdlib -T$(LINKER) $(COBJ) $(ASOBJ) -o $@
 
 $(OBJS_DIR)/%.o: %.c
 	$(CC)gcc -march=rv32i -mabi=ilp32 $< -c -nostdlib $(INCS) -o $@  $(CFLAGS)
