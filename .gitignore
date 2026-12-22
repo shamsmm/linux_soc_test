@@ -11,3 +11,5 @@ coverage*
 test_be.bin
 test_code_build
 test_rv32_code.elf
+dumpfile.fst.hier
+temp.bin
