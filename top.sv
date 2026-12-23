@@ -18,25 +18,22 @@ logic [33:2] drscan_word;
 
 always_comb drscan_word = drscan[33:2];
 
-logic [7:0] gpio;
+wire [7:0] gpio;
 always tclk = tclk_en ? tclk_gen : 0;
 initial #2 forever #JTAG_PERIOD tclk_gen = ~tclk_gen;
 
 soc soc(.*); // The SoC
 
 // assertions and coverage
-property dbus_access_valid;
-    @(posedge clk)
-    soc.dbus_if_core0.bstart && !rst_n |-> |{soc.dbus_if_mem0.ss, soc.dbus_if_gpio0.ss};
-endproperty
-
-property ibus_access_valid;
-    @(posedge clk)
-    soc.ibus_if_core0.bstart && !rst_n |-> |{soc.ibus_if_mem0.ss, soc.ibus_if_rom0.ss};
-endproperty
-
-assert property(dbus_access_valid) else $error("Accessing illegal D-bus address %h", soc.dbus_if_core0.addr);
-assert property(ibus_access_valid) else $error("Accessing illegal I-bus address %h", soc.ibus_if_core0.addr);
+// Every access gets an answer. Unmapped addresses answer with berror, so waiting this long is always a bug
+int dbus_wait = 0, ibus_wait = 0;
+always @(posedge clk) begin
+    dbus_wait <= (rst_n && soc.dbus_if_core0.breq && !soc.dbus_if_core0.bdone && !soc.dbus_if_core0.berror) ? dbus_wait + 1 : 0;
+    ibus_wait <= (rst_n && !soc.ibus_if_core0.bdone && !soc.ibus_if_core0.berror) ? ibus_wait + 1 : 0;
+    assert(dbus_wait < 40) else $error("D-bus hangs at address %h", soc.dbus_if_core0.addr);
+    assert(ibus_wait < 40) else $error("I-bus hangs at address %h", soc.ibus_if_core0.addr);
+    assert(!rst_n || soc.core0.ibus.addr[1:0] == 0) else $error("PC not aligned %h", soc.core0.ibus.addr);
+end
 
 initial forever #PERIOD clk = !clk;
 initial #TIMEOUT $finish();
@@ -149,6 +146,7 @@ initial begin
     read_dr41({7'h10, 32'h0000001, 2'b10}, drscan); // ndmreset 0==1 => 0to1 should be back to normal.
     #50;
     assert(soc.ibus_if_core0.addr != 32'h2000_0000); // TODO: maybe code flashed coincidently makes it go back to this addree, I assume not
+    $display("All directed checks done at %0t", $time); // must appear before TIMEOUT
 end
 
 task jtag_run_test_idle();
@@ -249,6 +247,7 @@ task read_dr41(input logic [40:0] write_data, output logic [40:0] output_data); 
     @(negedge tclk);
     tms = 0; // hold it at RUN_TEST_IDLE
     @(posedge tclk); #1 assert(state == RUN_TEST_IDLE);
+    repeat(7) @(posedge tclk); // what dtmcs.idle asks for, the transaction needs this long
     #1;
 endtask
 
@@ -304,17 +303,17 @@ initial begin
 
     // initialize RAM memory
     //$readmemh("memory.hex", mem0.wrapped_mem.mem,0,1000);
-    soc.mem0.wrapped_mem.mem[8'h10] = 32'hDEAD0000; 
-    soc.mem0.wrapped_mem.mem[8'h14] = 32'hDEAD0001; 
-    soc.mem0.wrapped_mem.mem[8'h18] = 32'hDEAD0002; 
-    soc.mem0.wrapped_mem.mem[8'h1C] = 32'hDEAD0003; 
-    soc.mem0.wrapped_mem.mem[8'h20] = 32'hDEAD0004; 
-    soc.mem0.wrapped_mem.mem[8'h24] = 32'hDEAD0005; 
-    soc.mem0.wrapped_mem.mem[8'h28] = 32'hDEAD0006; 
-    soc.mem0.wrapped_mem.mem[8'h2C] = 32'hDEAD0007; 
-    soc.mem0.wrapped_mem.mem[8'h30] = 32'hDEAD0008; 
-    soc.mem0.wrapped_mem.mem[8'h34] = 32'hDEAD0009; 
-    soc.mem0.wrapped_mem.mem[8'h38] = 32'hDEAD0010; 
+    soc.mem0.wrapped_mem.mem[12'h10] = 32'hDEAD0000; 
+    soc.mem0.wrapped_mem.mem[12'h14] = 32'hDEAD0001; 
+    soc.mem0.wrapped_mem.mem[12'h18] = 32'hDEAD0002; 
+    soc.mem0.wrapped_mem.mem[12'h1C] = 32'hDEAD0003; 
+    soc.mem0.wrapped_mem.mem[12'h20] = 32'hDEAD0004; 
+    soc.mem0.wrapped_mem.mem[12'h24] = 32'hDEAD0005; 
+    soc.mem0.wrapped_mem.mem[12'h28] = 32'hDEAD0006; 
+    soc.mem0.wrapped_mem.mem[12'h2C] = 32'hDEAD0007; 
+    soc.mem0.wrapped_mem.mem[12'h30] = 32'hDEAD0008; 
+    soc.mem0.wrapped_mem.mem[12'h34] = 32'hDEAD0009; 
+    soc.mem0.wrapped_mem.mem[12'h38] = 32'hDEAD0010; 
 end
 
 endmodule

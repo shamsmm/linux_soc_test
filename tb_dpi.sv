@@ -11,7 +11,7 @@ assign rst_n = !ndmreset & sysrst_n;
 bit tdo, tdo_en, tclk, tdi, tms, trst, tclk_en, tclk_gen;
 
 logic [33+7:0] drscan = 0;
-logic [7:0] gpio;
+wire [7:0] gpio;
 logic enable_jtag_dpi;
 
 jtag_dpi_remote_bit_bang #(
@@ -51,7 +51,7 @@ end
 initial begin
     // dump everything
     $dumpfile("dumpfile.fst");
-    $dumpvars(0, top);
+    $dumpvars(0, tb_dpi);
 
     // initialize ROM memory
     $readmemh("rom.mi", soc.rom0.wrapped_mem.mem,0,250);

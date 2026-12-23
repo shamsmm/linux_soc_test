@@ -1,3 +1,4 @@
+/* For programs that GDB loads into RAM. rom_boot.ld is for the ones that start from ROM */
 OUTPUT_ARCH(riscv)
 ENTRY(_start) /* Set the entry point of your program */
 
@@ -7,7 +8,7 @@ _Min_Stack_Size = 0x100; /* required amount of stack */
 MEMORY
 {
   ROM (rx)  : ORIGIN = 0x20000000, LENGTH = 4K   /* Read-Only, Executable - For fixed boot code if needed */
-  RAM (rwx) : ORIGIN = 0xF0000000, LENGTH = 4K   /* Read/Write/Execute - For loading GDB programs */
+  RAM (rwx) : ORIGIN = 0xF0000000, LENGTH = 16K  /* Read/Write/Execute - For loading GDB programs */
 }
 
 SECTIONS
@@ -27,6 +28,8 @@ SECTIONS
   .data :
   {
     . = ALIGN(4);
+    *(.rodata)
+    *(.rodata.*)
     *(.data)           /* All .data sections */
     *(.data.*)
     . = ALIGN(4);
